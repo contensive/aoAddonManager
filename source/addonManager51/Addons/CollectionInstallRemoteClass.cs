@@ -84,12 +84,15 @@ namespace Contensive.AddonManager.Addons {
         //
         /// <summary>
         /// Handle status action: return the current status of a task by id.
-        /// Tries cp.Task.GetStatus via reflection, falls back to direct DB query.
+        /// Verifies the task belongs to the current user and is a collection-install task before returning status.
         /// </summary>
         private static string handleStatus(CPBaseClass cp) {
             int taskId = cp.Doc.GetInteger("taskId");
             if (taskId <= 0) {
                 return jsonError("taskId is required.");
+            }
+            if (!isCollectionInstallTaskForUser(cp, taskId)) {
+                return $"{{\"taskId\":{taskId},\"isQueued\":false,\"isRunning\":false,\"isCompleted\":true,\"isFailed\":false,\"failMessage\":\"\"}}";
             }
             //
             // -- try unified task API via reflection
@@ -111,7 +114,8 @@ namespace Contensive.AddonManager.Addons {
         private static string handleActiveTasks(CPBaseClass cp) {
             try {
                 string addonGuid = Constants.guidCollectionInstallTask;
-                string sql = $"select id, cmdDetail from cctasks where (dateCompleted is null) and (cmdDetail like '%{addonGuid}%')";
+                int userId = cp.User.Id;
+                string sql = $"select id, cmdDetail from cctasks where (dateCompleted is null) and (requestedBy={userId}) and (cmdDetail like '%{addonGuid}%')";
                 using (DataTable dt = cp.Db.ExecuteQuery(sql)) {
                     if (dt == null || dt.Rows.Count == 0) {
                         return "{\"tasks\":[]}";
@@ -162,10 +166,8 @@ namespace Contensive.AddonManager.Addons {
             //
             var statusEntries = new List<string>();
             foreach (int taskId in validTaskIds) {
-                string result = invokeGetStatus(cp, taskId);
-                if (result == null) {
-                    result = getStatusFromDb(cp, taskId);
-                }
+                if (!isCollectionInstallTaskForUser(cp, taskId)) { continue; }
+                string result = invokeGetStatus(cp, taskId) ?? getStatusFromDb(cp, taskId);
                 statusEntries.Add(result);
             }
             return $"{{\"statuses\":[{string.Join(",", statusEntries)}]}}";
@@ -237,11 +239,30 @@ namespace Contensive.AddonManager.Addons {
         // ==============================================================================================
         //
         /// <summary>
+        /// Verify the task belongs to the current user and is a collection-install task.
+        /// </summary>
+        private static bool isCollectionInstallTaskForUser(CPBaseClass cp, int taskId) {
+            try {
+                int userId = cp.User.Id;
+                string addonGuid = Constants.guidCollectionInstallTask;
+                string sql = $"select id from cctasks where id={taskId} and requestedBy={userId} and cmdDetail like '%{addonGuid}%'";
+                using (DataTable dt = cp.Db.ExecuteQuery(sql)) {
+                    return dt?.Rows != null && dt.Rows.Count > 0;
+                }
+            } catch (Exception) {
+                return false;
+            }
+        }
+        //
+        /// <summary>
         /// Fallback: get task status directly from DB when cp.Task is not available.
+        /// Only returns status for collection-install tasks requested by the current user.
         /// </summary>
         private static string getStatusFromDb(CPBaseClass cp, int taskId) {
             try {
-                string sql = $"select dateStarted, dateCompleted, failMessage from cctasks where id={taskId}";
+                int userId = cp.User.Id;
+                string addonGuid = Constants.guidCollectionInstallTask;
+                string sql = $"select dateStarted, dateCompleted, failMessage from cctasks where id={taskId} and requestedBy={userId} and cmdDetail like '%{addonGuid}%'";
                 using (DataTable dt = cp.Db.ExecuteQuery(sql)) {
                     if (dt == null || dt.Rows.Count == 0) {
                         return $"{{\"taskId\":{taskId},\"isQueued\":false,\"isRunning\":false,\"isCompleted\":true,\"isFailed\":false,\"failMessage\":\"\"}}";

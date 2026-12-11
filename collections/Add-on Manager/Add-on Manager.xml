@@ -458,4 +458,5 @@
 	<Resource name="cdnFiles.zip" type="cdnFiles" />
 	<Resource name="privateFiles.zip" type="privateFiles" />
 	<Resource name="layoutFiles.zip" type="layoutFiles" />
+	<Resource name="libraryFiles.zip" type="libraryFiles" />
 </Collection>
