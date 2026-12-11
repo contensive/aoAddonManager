@@ -239,7 +239,7 @@
 	function amRegisterPoll(taskId, collectionGuid) {
 		amActivePolls[taskId] = collectionGuid;
 		if (amPollTimerId === null) {
-			amPollTimerId = setTimeout(amBatchPollStatus, 3000);
+			amPollTimerId = setTimeout(amBatchPollStatus, 10000);
 		}
 	}
 	//
@@ -288,7 +288,7 @@
 				if (amActivePolls.hasOwnProperty(key)) { hasRemaining = true; break; }
 			}
 			if (hasRemaining && amPollTimerId === null) {
-				amPollTimerId = setTimeout(amBatchPollStatus, 3000);
+				amPollTimerId = setTimeout(amBatchPollStatus, 10000);
 			}
 		});
 	}

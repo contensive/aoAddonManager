@@ -19,7 +19,8 @@
       "WebFetch(domain:contensive.s3.amazonaws.com)",
       "Bash(sn -p:*)",
       "Bash(sn -tp:*)",
-      "Bash(dotnet test:*)"
+      "Bash(dotnet test:*)",
+      "Bash(git checkout:*)"
     ]
   }
 }
